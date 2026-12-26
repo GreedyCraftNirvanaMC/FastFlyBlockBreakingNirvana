@@ -1,2 +1,6 @@
+* text=auto eol=lf
+gradlew.bat text eol=crlf
+*.jar binary
+*.nbt binary
 src/generated/**/.cache/* text eol=lf
 src/generated/**/*.json text eol=lf

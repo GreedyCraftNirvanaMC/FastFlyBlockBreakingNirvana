@@ -49,6 +49,7 @@ neoForge {
 
         gameTestServer {
             type = "gameTestServer"
+            gameDirectory = layout.buildDirectory.dir("gametest").get().asFile
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         }
 
@@ -105,7 +106,7 @@ publishing {
     }
     repositories {
         maven {
-            url "file://${project.projectDir}/repo"
+            url = "file://${project.projectDir}/repo"
         }
     }
 }
@@ -119,4 +120,11 @@ idea {
         downloadSources = true
         downloadJavadoc = true
     }
+}
+
+tasks.named('jar', Jar) {
+    // GameTest 使用开发环境的模组类路径，发行包不需要测试类和空结构。
+    includeEmptyDirs = false
+    exclude "com/gctn/${mod_id}/tests/**", "data/${mod_id}/structure/empty.nbt"
+    from(['LICENSE', 'TEMPLATE_LICENSE.txt']) { into 'META-INF' }
 }
