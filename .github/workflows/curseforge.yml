@@ -1,0 +1,108 @@
+name: CurseForge
+run-name: ${{ github.event_name == 'push' && 'Publish' || 'Preview' }} ${{ inputs.tag || github.ref_name }}
+
+on:
+  push:
+    tags: ['alpha-*', 'beta-*', 'release-*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Preview a tag without publishing (e.g. beta-1.0.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  MINECRAFT_VERSION: '1.21.1'
+
+jobs:
+  prepare:
+    if: github.event_name == 'workflow_dispatch' || (github.event.created && !github.event.deleted)
+    runs-on: ubuntu-latest
+    outputs:
+      channel: ${{ steps.tag.outputs.channel }}
+      version: ${{ steps.tag.outputs.version }}
+    steps:
+      - name: Resolve release type and mod version
+        id: tag
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        shell: bash
+        run: |
+          if [[ ! "$TAG" =~ ^(alpha|beta|release)-([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            echo "::error::Expected a tag like alpha-1.0.0, beta-1.0.0 or release-1.0.0."
+            exit 1
+          fi
+          channel=${BASH_REMATCH[1]}
+          version="$MINECRAFT_VERSION-${BASH_REMATCH[2]}"
+          echo "channel=$channel" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "CurseForge · ${channel^} · fastflyblockbreakingnirvana-$version.jar · NeoForge · Client and server · Java 21" >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    needs: prepare
+    uses: ./.github/workflows/build.yml
+    with:
+      release_version: ${{ needs.prepare.outputs.version }}
+
+  publish:
+    needs: [prepare, build]
+    # 仅本仓库新建的发布标签可使用上传凭据。手动预演、标签移动和删除都不会上传。
+    if: >-
+      github.event_name == 'push' && github.ref_type == 'tag' &&
+      github.event.created && !github.event.deleted &&
+      github.repository == 'GreedyCraftNirvanaMC/FastFlyBlockBreakingNirvana'
+    runs-on: ubuntu-latest
+    env:
+      CURSEFORGE_PROJECT_ID: ${{ vars.CURSEFORGE_PROJECT_ID }}
+    steps:
+      - name: Check CurseForge configuration
+        env:
+          HAS_TOKEN: ${{ secrets.CURSEFORGE_TOKEN != '' }}
+        shell: bash
+        run: |
+          if [[ ! "$CURSEFORGE_PROJECT_ID" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::Set CURSEFORGE_PROJECT_ID to the numeric CurseForge project ID for FastFlyBlockBreakingNirvana."
+            exit 1
+          fi
+          if [[ "$HAS_TOKEN" != "true" ]]; then
+            echo "::error::Grant this repository access to the CURSEFORGE_TOKEN Actions secret."
+            exit 1
+          fi
+
+      - name: Download the verified JAR
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: fastflyblockbreakingnirvana-${{ needs.prepare.outputs.version }}
+          path: release
+
+      - name: Publish to CurseForge
+        id: upload
+        uses: Kira-NT/mc-publish@c23376546a97f5ba7984e94445da359459b14419 # v3.3.2
+        with:
+          curseforge-id: ${{ env.CURSEFORGE_PROJECT_ID }}
+          curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
+          files: release/fastflyblockbreakingnirvana-${{ needs.prepare.outputs.version }}.jar
+          name: fastflyblockbreakingnirvana-${{ needs.prepare.outputs.version }}.jar
+          version: ${{ needs.prepare.outputs.version }}
+          version-type: ${{ needs.prepare.outputs.channel }}
+          loaders: neoforge
+          game-versions: ${{ env.MINECRAFT_VERSION }}
+          environment: client | server
+          java: '21'
+          changelog: '[FastFlyBlockBreakingNirvana ${{ github.ref_name }} changelog](${{ github.server_url }}/${{ github.repository }}/blob/${{ github.ref_name }}/CHANGELOG.md)'
+          retry-attempts: 1
+
+      - name: Confirm the CurseForge file ID
+        env:
+          FILE_ID: ${{ steps.upload.outputs.curseforge-version }}
+          FILE_URL: ${{ steps.upload.outputs.curseforge-url }}
+        shell: bash
+        run: |
+          if [[ ! "$FILE_ID" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::No file ID returned. Check CurseForge before retrying."
+            exit 1
+          fi
+          echo "[CurseForge file $FILE_ID]($FILE_URL)" >> "$GITHUB_STEP_SUMMARY"

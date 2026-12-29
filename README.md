@@ -35,6 +35,14 @@ The release JAR appears in `build/libs/`. The GameTests run with the default con
 
 On NeoForge 21.1.268, `Player.getDestroySpeed` delegates to `Player.getDigSpeed`. The mixin modifies only the result of the ground check inside the latter method. This keeps the player’s actual ground state intact and lets `PlayerEvent.BreakSpeed` receive the corrected speed before other listeners run. MixinExtras is included with NeoForge.
 
+## GitHub Actions
+
+[Build](https://github.com/GreedyCraftNirvanaMC/FastFlyBlockBreakingNirvana/actions/workflows/build.yml) runs the Gradle build and mining GameTests for branch pushes and pull requests. Each successful run keeps a verified JAR under **Artifacts** for seven days.
+
+For a preview, choose **Run workflow** in [CurseForge](https://github.com/GreedyCraftNirvanaMC/FastFlyBlockBreakingNirvana/actions/workflows/curseforge.yml) and enter a tag such as `beta-1.0.0`. The preview builds and checks `fastflyblockbreakingnirvana-1.21.1-1.0.0.jar` without creating a tag or publishing a file.
+
+Before publishing, update [CHANGELOG.md](CHANGELOG.md), set the repository variable `CURSEFORGE_PROJECT_ID` to this mod’s numeric CurseForge project ID and grant the repository access to the `CURSEFORGE_TOKEN` Actions secret. Pushing a new `alpha-X.Y.Z`, `beta-X.Y.Z` or `release-X.Y.Z` tag publishes the verified JAR for both client and server. The tag sets the release type and the version after the `1.21.1-` prefix.
+
 ## Credits and license
 
 Based on [Niko Skrzypczak’s Minecraft 1.21.1 source](https://github.com/Niko-sk2x/FastFlyBlockBreaking/tree/46d7d09808ce1691b8eb0ae3ff6b789367cf5397/versions/fabric/1.20.x-1.21.x). Port by GreedyCraftNirvanaMC.
